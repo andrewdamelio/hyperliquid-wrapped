@@ -1,5 +1,6 @@
 import type { ClearinghouseState, Fill, FundingEntry, InfoFn, InfoRequest, Portfolio } from "../types";
 import { DAY, HOUR, hashStr, rng } from "../format";
+import { EVENT } from "../config";
 
 export type DemoKind = "god" | "party" | "cope" | "rekt";
 
@@ -60,6 +61,25 @@ export function demoInfo(kind: DemoKind, now = Date.now()): InfoFn {
     if (liq) close.liquidation = { liquidatedUser: DEMO_ADDR[kind], markPx: String(closePx), method: "market" };
     fills.push(close);
     if (r() < 0.5) funding.push({ time: Math.round(t + hold / 2), delta: { type: "funding", coin: c[0], usdc: String((r() - 0.45) * sz * entry * 0.0004 * (hold / DAY)) } });
+  }
+
+  // Each demo handles the market event in config.ts differently, so every outcome of the historic-day card can be seen.
+  const evEnd = EVENT.end ?? now;
+  if (evEnd - EVENT.start > 2 * HOUR && now > EVENT.start) {
+    const at = (f: number) => Math.round(Math.min(EVENT.start + (evEnd - EVENT.start) * f, now - 5 * 60_000));
+    const trade = (coin: string, side: 1 | -1, sz: number, entry: number, t1: number, exit?: number, t2?: number, liq = false) => {
+      const fee = (p: number) => (sz * p * 0.00045).toFixed(4);
+      fills.push({ coin, px: String(entry), sz: String(sz), side: side > 0 ? "B" : "A", time: t1, startPosition: "0", closedPnl: "0", fee: fee(entry), feeToken: "USDC", tid: tid++ });
+      if (exit === undefined || t2 === undefined) return;
+      const close: Fill = { coin, px: String(exit), sz: String(sz), side: side > 0 ? "A" : "B", time: t2, startPosition: String(side * sz), closedPnl: String((exit - entry) * sz * side), fee: fee(exit), feeToken: "USDC", tid: tid++ };
+      if (liq) close.liquidation = { liquidatedUser: DEMO_ADDR[kind], markPx: String(exit), method: "market" };
+      fills.push(close);
+    };
+    const free = (coin: string, t: number) => (busyUntil[coin] ?? 0) < t;
+    if (kind === "rekt" && free("BTC", EVENT.start - 2 * DAY)) trade("BTC", 1, 1.6, 58900, EVENT.start - 2 * DAY, 53600, at(0.45), true);
+    if (kind === "god" && free("BTC", at(0.4))) trade("BTC", 1, 2.2, 51400, at(0.4), 54800, at(0.85));
+    if (kind === "party" && free("SOL", EVENT.start - 3 * DAY)) trade("SOL", 1, 900, 81.5, EVENT.start - 3 * DAY, 72.1, at(0.5));
+    if (kind === "cope" && free("HYPE", EVENT.start - 5 * DAY)) trade("HYPE", 1, 420, 31.2, EVENT.start - 5 * DAY);
   }
   fills.sort((a, b) => a.time - b.time);
 

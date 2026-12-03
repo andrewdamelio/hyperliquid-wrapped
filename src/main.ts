@@ -10,6 +10,7 @@ import { createStoryViewer } from "./ui/story";
 import { createBackgroundFx } from "./ui/backgroundFx";
 import { DEMO_ADDR, demoInfo, type DemoKind } from "./demo/demo";
 import { isAddress } from "./format";
+import { YEAR } from "./config";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const LAST_KEY = "hu:last";
@@ -39,7 +40,7 @@ async function unwrap(user: string, info: InfoFn, isDemo: boolean) {
       setProgress(p);
       setStatus(m);
     });
-    if (!raw.fills.length) throw new Error("No trades found for this address. Either a fresh wallet or a very patient one.");
+    if (!raw.fills.length) throw new Error(`No trades found for this address in ${YEAR}. Either a fresh wallet or a very patient one.`);
 
     const stats = analyze(raw);
     setProgress(0.82);
