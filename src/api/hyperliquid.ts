@@ -1,3 +1,4 @@
+import { SINCE } from "../config";
 import type { Fill, FundingEntry, InfoFn, InfoRequest, Portfolio, ClearinghouseState, Progress, RawAccount, SpotMeta } from "../types";
 
 export const INFO_URL = "https://api.hyperliquid.xyz/info";
@@ -58,12 +59,12 @@ function dedupeFills(fills: Fill[]): Fill[] {
     .sort((a, b) => a.time - b.time);
 }
 
-/** Pull everything we need for one address. */
-export async function fetchAccount(user: string, info: InfoFn, progress: Progress = () => {}): Promise<RawAccount> {
+/** Pull everything we need for one address, from `since` (Jan 1 of the wrapped year) onwards. */
+export async function fetchAccount(user: string, info: InfoFn, progress: Progress = () => {}, since = SINCE): Promise<RawAccount> {
   progress(0.05, "Pulling your fills…");
   const { items: rawFills, capped } = await paginate<Fill>(
     (startTime) => info({ type: "userFillsByTime", user, startTime, aggregateByTime: true }),
-    0,
+    since,
     FILLS_PAGE,
     FILLS_MAX_PAGES,
     (total, i) => progress(0.08 + i * 0.1, `Pulling your fills… ${total.toLocaleString()}`),
@@ -73,7 +74,7 @@ export async function fetchAccount(user: string, info: InfoFn, progress: Progres
   progress(0.6, "Consulting the funding gods…");
   const { items: funding } = await paginate<FundingEntry>(
     (startTime) => info({ type: "userFunding", user, startTime }),
-    fills.length ? fills[0].time : 0,
+    Math.max(since, fills.length ? fills[0].time : since),
     FUNDING_PAGE,
     FUNDING_MAX_PAGES,
   );
@@ -95,5 +96,5 @@ export async function fetchAccount(user: string, info: InfoFn, progress: Progres
     }
   }
 
-  return { user, fills, funding, portfolio, state, spotNames, capped: capped || rawFills.length >= FILLS_PAGE * FILLS_MAX_PAGES };
+  return { user, since, fills, funding, portfolio, state, spotNames, capped: capped || rawFills.length >= FILLS_PAGE * FILLS_MAX_PAGES };
 }

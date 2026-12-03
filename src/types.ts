@@ -74,6 +74,8 @@ export type Progress = (fraction: number, message: string) => void;
 
 export interface RawAccount {
   user: string;
+  /** start of the wrapped period (ms); 0 = all time */
+  since?: number;
   fills: Fill[];
   funding: FundingEntry[];
   portfolio: Portfolio | null;
@@ -150,6 +152,25 @@ export interface Stats {
   capped: boolean;
   firstTime: number | null;
   fillCount: number;
+  /** how you handled the market event in config.ts; null if you had no position in it */
+  event: EventResult | null;
+}
+
+export type EventStatus = "liquidated" | "dip" | "closed" | "held";
+
+/** One position that was live during the market event. */
+export interface EventRow {
+  name: string;
+  side: 1 | -1;
+  status: EventStatus;
+  /** realized during the event; or unrealized now / the trade's final pnl if nothing closed in the window */
+  pnl: number;
+  basis: "realized" | "unrealized" | "final";
+}
+
+export interface EventResult {
+  verdict: EventStatus;
+  rows: EventRow[];
 }
 
 export interface Miss {

@@ -1,6 +1,6 @@
 # Hyper Wrapped
 
-**Your Hyperliquid trading, wrapped.** Paste any Hyperliquid address and get shareable PnL cards: best trade, worst trade, cursed assets, biggest miss and what kind of degen you really are.
+**Your 2026 Hyperliquid trading, wrapped.** Paste any Hyperliquid address and get shareable PnL cards: best trade, worst trade, cursed assets, biggest miss and what kind of degen you really are.
 
 **Live:** https://venerable-clafoutis-1faf33.netlify.app
 
@@ -29,7 +29,8 @@
 
 | Card | What it shows |
 | --- | --- |
-| **All-time PnL** | Hyperliquid's own PnL history, return on deposits, PnL chart |
+| **2026 PnL** | Hyperliquid's own PnL history since Jan 1, return on deposits, PnL chart |
+| **Historic day** | How you handled the Dec 2–3 AI crypto scare: liquidated, bought the dip, took profit, panic closed or survived. Only shows if you had a position |
 | **Trader archetype** | Liquidation Speedrunner, Memecoin Mercenary, Fee Donor, Funding Farmer, Sniper, Paper/Diamond Hands… |
 | **Best / worst trade** | Market, side, entry → exit, hold time, liquidation stamp |
 | **Diamond vs paper hands** | Your longest and shortest holds, with the PnL on each |

@@ -1,28 +1,37 @@
 import type { CoinStat, OpenPosition, RawAccount, Stats, Trade } from "../types";
 import { archetypeFor } from "./archetypes";
+import { eventExposure } from "./event";
+import { EVENT } from "../config";
 import { coinName, feeUsd, isLiquidationOf, reconstructTrades } from "./trades";
 
 /**
  * Headline pnl, chart series and return basis from the `portfolio` endpoint.
- * Basis = the most ever deposited, i.e. max(account value − cumulative pnl) at matching timestamps.
+ * Hyperliquid has no yearly period, so for a wrapped year we take allTime and subtract the pnl
+ * already made by `since` (the last point at or before it; the history is coarse, so this is close, not exact).
+ * Basis = the most ever deposited during the period, i.e. max(account value − all-time pnl) at matching timestamps.
  */
-export function portfolioSummary(portfolio: RawAccount["portfolio"]) {
+export function portfolioSummary(portfolio: RawAccount["portfolio"], since = 0) {
   const all = Array.isArray(portfolio) ? portfolio.find((x) => x[0] === "allTime") : undefined;
   const hist = all?.[1]?.pnlHistory;
   if (!hist?.length) return null;
-  const series = hist.map(([t, v]) => [t, Number(v)] as [number, number]);
-  const pnlAt = new Map(series);
+  const full = hist.map(([t, v]) => [t, Number(v)] as [number, number]).sort((a, b) => a[0] - b[0]);
+  const before = full.filter(([t]) => t <= since);
+  const base = before.length ? before[before.length - 1][1] : 0;
+  const series = full.filter(([t]) => t > since).map(([t, v]) => [t, v - base] as [number, number]);
+  if (before.length && since > 0) series.unshift([since, 0]);
+  if (!series.length) series.push([since, 0]);
+  const pnlAt = new Map(full);
   let basis = 0;
   for (const [t, v] of all![1].accountValueHistory ?? []) {
     const p = pnlAt.get(t);
-    if (p !== undefined) basis = Math.max(basis, Number(v) - p);
+    if (p !== undefined && t >= since) basis = Math.max(basis, Number(v) - p);
   }
   return { series, pnl: series[series.length - 1][1], basis };
 }
 
-export function analyze(d: RawAccount): Stats {
+export function analyze(d: RawAccount, now = Date.now()): Stats {
   const name = (c: string) => coinName(c, d.spotNames);
-  const { closed: trades } = reconstructTrades(d.fills, d.user, name);
+  const { closed: trades, open } = reconstructTrades(d.fills, d.user, name);
 
   let volume = 0, fees = 0, builderFees = 0, liqCount = 0;
   const byCoin: Record<string, CoinStat> = {};
@@ -54,7 +63,7 @@ export function analyze(d: RawAccount): Stats {
   }
 
   // Prefer Hyperliquid's own pnl history (includes fees + funding); fall back to closed trades.
-  const summary = portfolioSummary(d.portfolio);
+  const summary = portfolioSummary(d.portfolio, d.since ?? 0);
   let pnl: number, series: Array<[number, number]>, basis = 0;
   if (summary) ({ pnl, series, basis } = summary);
   else {
@@ -121,5 +130,6 @@ export function analyze(d: RawAccount): Stats {
     capped: d.capped,
     firstTime: d.fills.length ? d.fills[0].time : null,
     fillCount: d.fills.length,
+    event: now > EVENT.start ? eventExposure(d.fills, [...trades, ...open], d.user, positions, EVENT.start, EVENT.end ?? now) : null,
   };
 }
